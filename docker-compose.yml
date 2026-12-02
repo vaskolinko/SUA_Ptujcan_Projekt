@@ -1,0 +1,97 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_UPORABNIK}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_GESLO}
+      METRIKE_DB_GESLO: ${METRIKE_DB_GESLO}
+      OPOZORILA_DB_GESLO: ${OPOZORILA_DB_GESLO}
+      SLIKE_DB_GESLO: ${SLIKE_DB_GESLO}
+      ISKANJE_DB_GESLO: ${ISKANJE_DB_GESLO}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  metrike:
+    build: ./services/metrike
+    container_name: metrike
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Mongo: mongodb://metrike:${METRIKE_DB_GESLO}@mongo:27017/metrike?authSource=metrike
+      OpozorilaUrl: http://opozorila:8080
+    ports:
+      - "5101:8080"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  opozorila:
+    build: ./services/opozorila
+    container_name: opozorila
+    restart: unless-stopped
+    environment:
+      PORT: 8080
+      MONGO_URL: mongodb://opozorila:${OPOZORILA_DB_GESLO}@mongo:27017/opozorila?authSource=opozorila
+      METRIKE_URL: http://metrike:8080
+    ports:
+      - "5102:8080"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  slike:
+    build: ./services/slike
+    container_name: slike
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Mongo: mongodb://slike:${SLIKE_DB_GESLO}@mongo:27017/slike?authSource=slike
+      SlikeKoren: /slike
+      IskanjeUrl: http://iskanje:8080
+    volumes:
+      - ${SLIKE_MAPA}:/slike:ro
+    ports:
+      - "5103:8080"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  iskanje:
+    build: ./services/iskanje
+    container_name: iskanje
+    restart: unless-stopped
+    environment:
+      MONGO_URL: mongodb://iskanje:${ISKANJE_DB_GESLO}@mongo:27017/iskanje?authSource=iskanje
+      SLIKE_URL: http://slike:8080
+    volumes:
+      - modeli:/modeli
+    ports:
+      - "5104:8080"
+    depends_on:
+      mongo:
+        condition: service_healthy
+  
+  gateway:
+    image: nginx:alpine
+    container_name: gateway
+    restart: unless-stopped
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - metrike
+      - opozorila
+      - slike
+      - iskanje
+volumes:
+  mongo-data:
+  modeli:

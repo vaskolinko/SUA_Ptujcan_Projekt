@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Opozorila
+  version: 1.0.0
+paths:
+  /pravila:
+    get:
+      summary: Vsa pravila
+      responses:
+        "200": { description: Seznam pravil, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Pravilo" } } } } }
+    post:
+      summary: Novo pravilo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Pravilo" } } } }
+      responses:
+        "201": { description: Ustvarjeno pravilo, content: { application/json: { schema: { $ref: "#/components/schemas/Pravilo" } } } }
+  /pravila/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Spremeni pravilo (samo poslana polja)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Pravilo" } } } }
+      responses:
+        "200": { description: Spremenjena polja, content: { application/json: { schema: { $ref: "#/components/schemas/Pravilo" } } } }
+    delete:
+      summary: Izbriši pravilo
+      responses:
+        "204": { description: Izbrisano }
+  /opozorila:
+    get:
+      summary: Zadnjih 100 opozoril
+      responses:
+        "200": { description: Seznam opozoril, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Opozorilo" } } } } }
+  /opozorila/preveri:
+    post:
+      summary: Preveri meritev glede na pravila (kliče storitev Metrike)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Meritev" } } } }
+      responses:
+        "200": { description: Število novih opozoril, content: { application/json: { schema: { type: object, properties: { novih: { type: integer } } } } } }
+  /opozorila/{id}/potrjeno:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Označi opozorilo kot potrjeno
+      responses:
+        "200": { description: Potrjeno, content: { application/json: { schema: { type: object, properties: { _id: { type: string }, potrjeno: { type: boolean } } } } } }
+  /opozorila/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Izbriši opozorilo
+      responses:
+        "204": { description: Izbrisano }
+components:
+  schemas:
+    Pravilo:
+      type: object
+      properties:
+        _id: { type: string }
+        ime: { type: string, example: Visok CPU }
+        metrika: { type: string, enum: [cpu, ram, disk] }
+        prag: { type: number, example: 90 }
+        racunalnikId: { type: string, nullable: true, description: "brez = velja za vse računalnike" }
+        aktivno: { type: boolean }
+    Meritev:
+      type: object
+      properties:
+        racunalnikId: { type: string }
+        cpu: { type: number }
+        ram: { type: number }
+        disk: { type: number }
+    Opozorilo:
+      type: object
+      properties:
+        _id: { type: string }
+        praviloId: { type: string }
+        sporocilo: { type: string }
+        ustvarjeno: { type: string, format: date-time }
+        potrjeno: { type: boolean }
